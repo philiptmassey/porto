@@ -5,9 +5,10 @@ A personal RSS inbox for opening stories and clearing unread items. Built with N
 ## Reading
 
 - Open a headline in a new tab to mark it seen, or dismiss it without opening.
-- Filter by source or folder, show excerpts, and mark the current view as read.
+- Read every feed in one centered list, toggle excerpts, and mark the list as read.
+- Open Your feeds in the top right to add or remove subscriptions, import/export OPML, or sign out.
 - Undo recent changes during the current browser session.
-- Import/export subscriptions as OPML. Feed errors remain visible in Manage feeds.
+- Feed errors remain visible in Your feeds.
 - Keyboard: J/K to move, O or Enter to open, D/E to dismiss, Z to undo, ? for help.
 
 ## Local setup
@@ -30,6 +31,8 @@ Run `npm run dev`. If port 3000 is occupied, use `npm run dev -- --port 3001` an
 ## Deployment
 
 Connect this repository to a Vercel Next.js project using Node.js 24, then configure the variables above in that project's Production environment. Keep the server key and cron secret encrypted and server-only. Preview deployments intentionally receive no production credentials.
+
+When changing the production domain, update `NEXT_PUBLIC_APP_URL` in Vercel, set Supabase Auth's Site URL to the same origin, and add the new domain's exact `/auth/finish` and `/auth/callback` URLs to its redirect allowlist. Redeploy so the app picks up the environment change, then request a fresh sign-in email; previously sent links retain their original destination.
 
 The app refreshes on opening, when returning to its tab or browser window, and on request, with a five-minute minimum interval per source. Returning first reloads saved inbox state, then checks for feed updates without resetting filters or pending read actions. The server claims sources atomically and fetches at most ten at a time. An interrupted refresh releases its lease after ten minutes. Refresh routes allow up to 300 seconds.
 
