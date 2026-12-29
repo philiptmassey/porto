@@ -14,6 +14,7 @@ type Source = {
 type Item = { id: string; source_id: string; title: string; url: string; summary: string | null; published_at: string | null; discovered_at: string };
 type InboxData = { sources: Source[]; items: Item[]; user: { email: string } };
 type Operation = { id: number; ids: string[]; label: string; savedAt: number | null };
+type StoryOpen = { eventId: string; position: number; excerptsShown: boolean };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
@@ -213,7 +214,7 @@ export default function Reader() {
     } else if (activeIndex >= visibleItems.length) setActiveIndex(Math.max(0, visibleItems.length - 1));
   }, [visibleItems, activeIndex]);
 
-  const mutateSeen = useCallback((ids: string[], label = "Marked as seen") => {
+  const mutateSeen = useCallback((ids: string[], label = "Marked as seen", open?: StoryOpen) => {
     const uniqueIds = [...new Set(ids)].filter((id) => !pendingRef.current.has(id));
     if (!uniqueIds.length) return;
     const focusedId = document.activeElement?.getAttribute("data-item-id");
@@ -234,7 +235,11 @@ export default function Reader() {
       try {
         for (let offset = 0; offset < uniqueIds.length; offset += 5000) {
           const batch = uniqueIds.slice(offset, offset + 5000);
-          await request<{ updated: number }>("/api/items/seen", { method: "POST", body: JSON.stringify({ ids: batch }) });
+          await request<{ updated: number }>("/api/items/seen", {
+            method: "POST",
+            body: JSON.stringify({ ids: batch, open }),
+            keepalive: !!open,
+          });
           committedIds.push(...batch);
         }
         const savedAt = Date.now();
@@ -291,10 +296,18 @@ export default function Reader() {
     }).catch(() => undefined);
   }, [fetchInbox, updateUndoStack]);
 
-  const openItem = useCallback((item: Item) => {
+  const markOpened = useCallback((item: Item, index: number) => {
+    mutateSeen([item.id], "Marked as seen", {
+      eventId: crypto.randomUUID(),
+      position: index + 1,
+      excerptsShown: expanded,
+    });
+  }, [expanded, mutateSeen]);
+
+  const openItem = useCallback((item: Item, index: number) => {
     window.open(item.url, "_blank", "noopener,noreferrer");
-    mutateSeen([item.id], "Marked as seen");
-  }, [mutateSeen]);
+    markOpened(item, index);
+  }, [markOpened]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -315,7 +328,7 @@ export default function Reader() {
       if (!visibleItems.length) return;
       if (event.key === "j" || event.key === "ArrowDown") { event.preventDefault(); const next = Math.min(visibleItems.length - 1, activeIndex + 1); setActiveIndex(next); itemRefs.current[next]?.focus(); }
       else if (event.key === "k" || event.key === "ArrowUp") { event.preventDefault(); const next = Math.max(0, activeIndex - 1); setActiveIndex(next); itemRefs.current[next]?.focus(); }
-      else if (event.key === "o" || event.key === "Enter") { const item = visibleItems[activeIndex]; if (item) { event.preventDefault(); openItem(item); } }
+      else if (event.key === "o" || event.key === "Enter") { const item = visibleItems[activeIndex]; if (item) { event.preventDefault(); openItem(item, activeIndex); } }
       else if (event.key === "d" || event.key === "e") { const item = visibleItems[activeIndex]; if (item) { event.preventDefault(); mutateSeen([item.id], "Dismissed"); } }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -375,7 +388,7 @@ export default function Reader() {
         {loading ? <div className="loading-state"><LoaderCircle size={21} className="spin" /><span>Gathering your unread stories</span></div> : !data ? <div className="caught-up"><div className="caught-up-icon caught-up-error"><ShieldAlert size={21} /></div><h2>Your feeds didn’t load.</h2><p>Porto couldn’t reach your library. Check the connection and try again.</p><button className="quiet-button caught-up-refresh" onClick={() => void refresh()} disabled={refreshing}><RefreshCw size={15} className={refreshing ? "spin" : ""} />Try again</button></div> : visibleItems.length ? <div className="article-list" role="list">{visibleItems.map((item, index) => {
           const source = sourceMap.get(item.source_id);
           return <article role="listitem" className="article-row" key={item.id} onMouseEnter={() => setActiveIndex(index)}>
-            <a href={item.url} target="_blank" rel="noopener noreferrer" data-item-id={item.id} ref={(node) => { itemRefs.current[index] = node; }} className="article-open" onFocus={() => setActiveIndex(index)} onClick={() => mutateSeen([item.id], "Marked as seen")} onAuxClick={(event) => { if (event.button === 1) mutateSeen([item.id], "Marked as seen"); }}>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" data-item-id={item.id} ref={(node) => { itemRefs.current[index] = node; }} className="article-open" onFocus={() => setActiveIndex(index)} onClick={() => markOpened(item, index)} onAuxClick={(event) => { if (event.button === 1) markOpened(item, index); }}>
               <span className="source-line"><span className="source-name">{source?.title ?? "Unknown feed"}</span><span className="metadata-dot" aria-hidden="true">·</span><time dateTime={item.published_at ?? item.discovered_at}>{timeLabel(item.published_at ?? item.discovered_at)}</time></span>
               <h2 className="article-title">{item.title || "Untitled story"}<ArrowUpRight size={17} className="open-indicator" aria-hidden="true" /></h2>
               {expanded && item.summary && <p className="article-summary">{item.summary}</p>}
