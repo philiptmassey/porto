@@ -4,11 +4,11 @@ A personal RSS inbox for opening stories and clearing unread items. Built with N
 
 ## Reading
 
-- Open a headline in a new tab to mark it seen, or dismiss it without opening.
-- Read every feed in one centered list, toggle excerpts, and mark the list as read.
-- Open Your feeds in the top right to add or remove subscriptions, import/export OPML, or sign out.
+- Use the arrow or headline to open a story, or the checkmark to dismiss it. Ctrl-click and middle-click use normal browser tab behavior.
+- The reader starts with headlines only, remembers the excerpt toggle locally, and follows the system color scheme. New arrivals wait behind a header button while you scan. Mark all read only affects displayed stories.
+- Open Feeds in the top right to add or remove subscriptions, import/export OPML, or sign out.
 - Undo recent changes during the current browser session.
-- Feed errors remain visible in Your feeds.
+- Feed errors remain visible in Feeds.
 - Keyboard: J/K to move, O or Enter to open, D/E to dismiss, Z to undo, ? for help.
 
 ## Local setup
@@ -36,7 +36,7 @@ Apply any pending Supabase migrations before deploying app code that uses them.
 
 When changing the production domain, update `NEXT_PUBLIC_APP_URL` in Vercel, set Supabase Auth's Site URL to the same origin, and add the new domain's exact `/auth/finish` and `/auth/callback` URLs to its redirect allowlist. Redeploy so the app picks up the environment change, then request a fresh sign-in email; previously sent links retain their original destination.
 
-The app refreshes on opening, when returning to its tab or browser window, and on request, with a five-minute minimum interval per source. Returning first reloads saved inbox state, then checks for feed updates without resetting filters or pending read actions. The server claims sources atomically and fetches at most ten at a time. An interrupted refresh releases its lease after ten minutes. Refresh routes allow up to 300 seconds.
+The app refreshes on opening, when returning to its tab or browser window, and on request, with a five-minute minimum interval per source. Return checks are throttled to once per 30 seconds. Porto loads the saved inbox first and only downloads it again if feeds were checked or the first download failed. The server claims sources atomically and fetches at most ten at a time. An interrupted refresh releases its lease after ten minutes. Refresh routes allow up to 300 seconds.
 
 For collection while the app is closed, use Supabase Cron to invoke `/api/cron/refresh` every 15 minutes. `supabase/schedule.sql` contains the repeatable setup. Before running it, create the `porto_origin` and `porto_cron_secret` entries in Supabase Vault; the secret must match Vercel's `CRON_SECRET`. Do not place actual values in the repository. This uses Supabase's scheduler so frequent polling does not depend on a paid Vercel Cron plan. Check job outcomes through Supabase Cron and the temporary `net._http_response` log.
 
@@ -57,6 +57,7 @@ The log adds one bounded row per open, with no extra network request, analytics 
 ## Verification
 
 ```sh
+npm run lint
 npm run typecheck
 npm test
 npm run build

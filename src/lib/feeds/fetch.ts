@@ -60,6 +60,7 @@ function cleanText(value: unknown): string | null {
     try { return Number.isFinite(number) && number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : " "; }
     catch { return " "; }
   });
+  // oxlint-disable-next-line no-control-regex -- Strip non-printing characters from publisher text.
   text = text.replace(/<[^>]*>/g, " ").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").replace(/\s+/g, " ").trim();
   return text ? text.slice(0, MAX_SUMMARY_LENGTH) : null;
 }
@@ -77,7 +78,9 @@ function safeItemUrl(value: unknown): string | null {
 
 function canonicalKeyUrl(value: string): string {
   const url = new URL(value);
-  for (const key of [...url.searchParams.keys()]) {
+  // Snapshot the keys before deleting entries from the live iterator.
+  const keys = Array.from(url.searchParams.keys());
+  for (const key of keys) {
     if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|source)$/i.test(key)) url.searchParams.delete(key);
   }
   url.searchParams.sort();

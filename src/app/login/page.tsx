@@ -10,11 +10,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   if (signedIn) redirect('/');
   const params = await searchParams;
   return <main className={styles.page}>
-    <Link href="/" className={styles.wordmark}>Porto<span> / </span></Link>
+    <Link href="/" className={styles.wordmark}>porto</Link>
     <section className={styles.card}>
-      <p className={styles.eyebrow}>A quieter place to catch up</p>
-      <h1>Read what matters.<br />Then get on with your day.</h1>
-      <p className={styles.description}>Your feeds, one small inbox. Open a story or clear it away.</p>
+      <h1>Sign in to Porto</h1>
       {params.sent ? <div role="status" className={styles.notice}><strong>Check your email.</strong><p>Open the newest sign-in link in the browser where you want to read. The link signs you into that browser.</p><Link href="/login">Send a new link</Link></div> :
         <form action={signIn}>
           <label htmlFor="email">Email address</label>
@@ -22,8 +20,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <button type="submit">Email me a sign-in link <span aria-hidden="true">↗</span></button>
           {params.error && <p role="alert" className={styles.error}>{params.error}</p>}
         </form>}
-      <p className={styles.note}>A personal reader. No password to remember.</p>
     </section>
-    <footer>Make room for the rest of your day.</footer>
   </main>;
 }
